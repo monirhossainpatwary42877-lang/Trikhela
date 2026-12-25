@@ -1,29 +1,53 @@
-import 'package:flutter/material.dart';
-import 'home_screen.dart';
-import 'l10n.dart';
+name: Build Android APK
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await loadLang();
-  runApp(const TriKhelaApp());
-}
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
-class TriKhelaApp extends StatelessWidget {
-  const TriKhelaApp({super.key});
+permissions:
+  contents: read
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TriKhela',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6A3DE8),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: const HomeScreen(),
-    );
-  }
-}
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project files
+        run: flutter create . --platforms=android --project-name trikhela --org com.trikhela
+
+      - name: Set app name
+        run: |
+          sed -i 's/android:label="trikhela"/android:label="TriKhela"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: TriKhela-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
